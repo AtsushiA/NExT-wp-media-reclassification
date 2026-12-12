@@ -50,19 +50,26 @@ class WP_Media_Reclassification_Logger {
             // ログディレクトリが存在しない場合は作成
             if (!file_exists($log_dir)) {
                 wp_mkdir_p($log_dir);
-
-                // .htaccessを作成してアクセスを制限
-                $htaccess_file = $log_dir . '/.htaccess';
-                $htaccess_content = "Order deny,allow\nDeny from all";
-                file_put_contents($htaccess_file, $htaccess_content);
             }
+
+            // 既存ディレクトリも含め、Web からのアクセスを拒否する保護ファイルを設置
+            self::protect_log_dir($log_dir);
 
             // ログファイル名を生成
             if ($log_file_name) {
-                $this->log_file_path = $log_dir . '/' . $log_file_name;
+                // ディレクトリ外への書き込みや .php 等の作成を防ぐため、ファイル名のみ・拡張子 .log に限定
+                $name = sanitize_file_name(wp_basename($log_file_name));
+                if ('' === $name) {
+                    $name = 'reclassification';
+                }
+                if (!preg_match('/\.log$/i', $name)) {
+                    $name .= '.log';
+                }
+                $this->log_file_path = $log_dir . '/' . $name;
             } else {
+                // URL を推測されないよう、タイムスタンプに加えてランダム文字列を付ける
                 $timestamp = current_time('Y-m-d_H-i-s');
-                $this->log_file_path = $log_dir . '/reclassification-' . $timestamp . '.log';
+                $this->log_file_path = $log_dir . '/reclassification-' . $timestamp . '-' . wp_generate_password(12, false) . '.log';
             }
         }
     }
@@ -166,6 +173,29 @@ class WP_Media_Reclassification_Logger {
      */
     public function success($message, $context = array()) {
         $this->log(self::LEVEL_SUCCESS, $message, $context);
+    }
+
+    /**
+     * ログディレクトリに保護ファイルを設置する
+     *
+     * Apache 2.4（mod_authz_core）と 2.2 の両方で全アクセスを拒否する .htaccess と、
+     * リスティング防止用の index.php を置く。nginx 等ではランダムなファイル名で守る。
+     *
+     * @param string $log_dir ログディレクトリ
+     */
+    public static function protect_log_dir($log_dir) {
+        if (!is_dir($log_dir)) {
+            return;
+        }
+
+        $htaccess_content  = "Options -Indexes\n";
+        $htaccess_content .= "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n";
+        $htaccess_content .= "<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
+        file_put_contents($log_dir . '/.htaccess', $htaccess_content);
+
+        if (!file_exists($log_dir . '/index.php')) {
+            file_put_contents($log_dir . '/index.php', "<?php\n// Silence is golden.\n");
+        }
     }
 
     /**
