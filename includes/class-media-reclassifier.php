@@ -156,6 +156,18 @@ class WP_Media_Reclassifier {
         $upload_dir = wp_upload_dir();
         $base_dir = $upload_dir['basedir'];
 
+        // 添付メタデータが uploads 外（../ を含むパス等）を指している場合は移動しない
+        $real_base = realpath($base_dir);
+        $real_file = realpath($old_file_path);
+        if (!$real_base || !$real_file || 0 !== strpos(wp_normalize_path($real_file), trailingslashit(wp_normalize_path($real_base)))) {
+            $result['message'] = 'File is outside the uploads directory: ' . $old_file_path;
+            $this->logger->error('File is outside the uploads directory', array(
+                'attachment_id' => $attachment_id,
+                'file_path' => $old_file_path
+            ));
+            return $result;
+        }
+
         // 年/月フォルダパスを生成（post_dateを使用）
         $post_date = $attachment->post_date;
         $year = date('Y', strtotime($post_date));
@@ -291,8 +303,13 @@ class WP_Media_Reclassifier {
         $old_ext = pathinfo($old_file_path, PATHINFO_EXTENSION);
 
         foreach ($metadata['sizes'] as $size => $size_data) {
-            $old_thumb_path = $old_dir . '/' . $size_data['file'];
-            $new_thumb_path = $new_dir . '/' . $size_data['file'];
+            if (empty($size_data['file']) || !is_string($size_data['file'])) {
+                continue;
+            }
+            // サムネイルは本体と同じフォルダにある前提のため、ファイル名部分のみを使う（../ 対策）
+            $thumb_file = wp_basename($size_data['file']);
+            $old_thumb_path = $old_dir . '/' . $thumb_file;
+            $new_thumb_path = $new_dir . '/' . $thumb_file;
 
             if (file_exists($old_thumb_path)) {
                 // 重複チェック

@@ -465,7 +465,7 @@ class WP_Media_Reclassification_Admin_Page {
         $file_name = isset($_GET['file']) ? sanitize_file_name(wp_unslash($_GET['file'])) : '';
         $nonce = isset($_GET['nonce']) ? wp_unslash($_GET['nonce']) : '';
 
-        if (empty($file_name)) {
+        if (empty($file_name) || !preg_match('/\.log$/i', $file_name)) {
             wp_die('ファイル名が指定されていません。');
         }
 
