@@ -203,38 +203,38 @@
             resultClass = 'notice-warning';
         }
 
-        let messageHtml = '<div class="notice ' + resultClass + '"><p>' + resultMessage + '</p>';
+        // サーバー由来の値は HTML として解釈させず、テキストとして挿入する（XSS 対策）
+        const $notice = $('<div>').addClass('notice ' + resultClass);
+        $notice.append($('<p>').text(resultMessage));
 
         // ログファイル情報を表示
         if (logFileName) {
-            messageHtml += '<p><strong>ログファイル:</strong> ' + logFileName + '</p>';
-            messageHtml += '<p class="description">ログファイルは wp-content/uploads/wp-media-reclassification-logs/ に保存されています。</p>';
+            $notice.append(
+                $('<p>').append($('<strong>').text('ログファイル:')).append(document.createTextNode(' ' + logFileName))
+            );
+            $notice.append($('<p class="description">').text('ログファイルは wp-content/uploads/wp-media-reclassification-logs/ に保存されています。'));
         }
 
-        messageHtml += '</div>';
-
-        $('#result-message').html(messageHtml);
+        $('#result-message').empty().append($notice);
         $('#result-container').slideDown();
 
         // エラーリストを表示
         if (allErrors.length > 0) {
-            let errorHtml = '';
+            const $errorItems = $('#error-items').empty();
             allErrors.forEach(function(item) {
-                errorHtml += '<li>[ID: ' + item.id + '] ' + item.message + '</li>';
+                $errorItems.append($('<li>').text('[ID: ' + item.id + '] ' + item.message));
             });
-            $('#error-items').html(errorHtml);
             $('#error-list').show();
         }
 
         // 成功リストを表示（最初の10件）
         if (allSuccess.length > 0) {
-            let successHtml = '';
+            const $successItems = $('#success-items').empty();
             const displayCount = Math.min(allSuccess.length, 10);
             for (let i = 0; i < displayCount; i++) {
                 const item = allSuccess[i];
-                successHtml += '<li>[ID: ' + item.id + '] ' + item.old_path + ' → ' + item.new_path + '</li>';
+                $successItems.append($('<li>').text('[ID: ' + item.id + '] ' + item.old_path + ' → ' + item.new_path));
             }
-            $('#success-items').html(successHtml);
             $('#success-list').show();
         }
 
